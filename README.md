@@ -1,8 +1,10 @@
 # CompanyLens
 
-CompanyLens is a simple Laravel 11 app for public-source company discovery.
+CompanyLens is a simple Laravel 11 app for public-source company and contact discovery.
 
-The app accepts a company name, such as `stripe` or `haksec`, then searches free public sources to return up to five likely company or organization matches. Each result includes evidence links, source status, confidence, likely domains, and contact information found from public website pages.
+The app accepts a company name and mailing address, then searches free public sources to return up to five likely company or organization matches. Each result includes evidence links, source status, confidence, likely domains, contact information, and possible decision-maker contacts found from public website pages.
+
+The mailing address is used to disambiguate SMBs with similar names and to improve local-source matching. For example, `ABC Plumbing` may exist in many cities, but `ABC Plumbing, 123 Main St, Austin, TX` helps narrow Google Maps, Yelp, BBB, Yellow Pages, state registry, and website-address evidence toward the correct business.
 
 ## What It Does
 
@@ -24,6 +26,13 @@ The app accepts a company name, such as `stripe` or `haksec`, then searches free
   - emails
   - phone numbers
   - contact pages
+- Finds possible decision-maker contacts using deterministic role/name patterns:
+  - owner
+  - founder
+  - CEO/CFO
+  - controller
+  - accounts payable
+  - office or billing manager
 - Shows a console-style progress box while enrichment runs.
 
 The app does not use paid enrichment providers and does not scrape LinkedIn.

@@ -20,7 +20,7 @@
                 @csrf
 
                 <label for="company_name" class="block text-sm font-medium text-zinc-200">Company name</label>
-                <div class="mt-2 flex flex-col gap-3 sm:flex-row">
+                <div class="mt-2 flex flex-col gap-3">
                     <input
                         id="company_name"
                         name="company_name"
@@ -30,6 +30,18 @@
                         class="min-h-12 flex-1 rounded-md border border-zinc-700 bg-zinc-950 px-4 text-base text-white outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-400/30"
                         required
                     >
+
+                    <label for="mailing_address" class="block text-sm font-medium text-zinc-200">Mailing address</label>
+                    <input
+                        id="mailing_address"
+                        name="mailing_address"
+                        type="text"
+                        value="{{ old('mailing_address') }}"
+                        placeholder="123 Main St, Austin, TX 78701"
+                        class="min-h-12 flex-1 rounded-md border border-zinc-700 bg-zinc-950 px-4 text-base text-white outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-400/30"
+                        required
+                    >
+
                     <button id="submit-button" type="submit" class="inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-blue-500 px-5 text-sm font-semibold text-white transition hover:bg-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-300 disabled:cursor-not-allowed disabled:bg-zinc-700 disabled:text-zinc-300">
                         <span id="submit-spinner" class="hidden h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"></span>
                         <span id="submit-label">Enrich Company</span>
@@ -37,6 +49,10 @@
                 </div>
 
                 @error('company_name')
+                    <p class="mt-3 text-sm text-red-300">{{ $message }}</p>
+                @enderror
+
+                @error('mailing_address')
                     <p class="mt-3 text-sm text-red-300">{{ $message }}</p>
                 @enderror
 
@@ -72,12 +88,14 @@
 
         const sources = [
             'Validating company name',
+            'Using mailing address to narrow public-source searches',
             'Searching SEC EDGAR company data',
             'Checking SEC Form D startup filing search',
             'Searching Wikidata',
             'Searching GitHub public organizations',
             'Checking likely domain records with DNS and RDAP',
             'Preparing WHOIS and certificate transparency links',
+            'Extracting owner, finance, billing, and office-manager signals',
             'Preparing Google, Maps, BBB, Yelp, Yellow Pages, Crunchbase, Hunter, and public social search links',
             'Saving discovery results'
         ];

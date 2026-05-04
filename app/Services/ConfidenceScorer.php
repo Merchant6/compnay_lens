@@ -63,7 +63,9 @@ class ConfidenceScorer
             $score += min(15, count($links) * 5);
         }
 
-        if (! empty($contacts['addresses']) || ! empty($contacts['emails']) || ! empty($contacts['phones'])) {
+        if (! empty($contacts['key_contacts'])) {
+            $score += 15;
+        } elseif (! empty($contacts['addresses']) || ! empty($contacts['emails']) || ! empty($contacts['phones'])) {
             $score += 10;
         } elseif (! empty($contacts['contact_pages'])) {
             $score += 5;

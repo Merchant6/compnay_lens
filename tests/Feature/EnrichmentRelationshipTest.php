@@ -14,6 +14,7 @@ class EnrichmentRelationshipTest extends TestCase
     {
         $request = EnrichmentRequest::create([
             'input_company_name' => 'stripe',
+            'input_mailing_address' => '123 Main St, Austin, TX 78701',
             'normalized_query' => 'stripe',
             'status' => 'completed',
         ]);

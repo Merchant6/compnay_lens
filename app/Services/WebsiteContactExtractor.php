@@ -18,6 +18,7 @@ class WebsiteContactExtractor
             'addresses' => [],
             'emails' => [],
             'phones' => [],
+            'key_contacts' => [],
             'contact_pages' => [],
             'notes' => [],
         ];
@@ -89,11 +90,13 @@ class WebsiteContactExtractor
             'addresses' => $this->extractJsonLdAddresses($xpath, $url),
             'emails' => $this->extractEmails($xpath, $text, $url),
             'phones' => $this->extractPhones($xpath, $text, $url),
+            'key_contacts' => [],
             'contact_pages' => $this->extractContactLinks($xpath, $url),
             'notes' => [],
         ];
 
         $contacts['addresses'] = array_merge($contacts['addresses'], $this->extractVisibleAddresses($text, $url));
+        $contacts['key_contacts'] = $this->extractKeyContacts($text, $url, $contacts);
 
         return $contacts;
     }
@@ -121,6 +124,58 @@ class WebsiteContactExtractor
         }
 
         return $items;
+    }
+
+    public function extractKeyContactsFromText(string $text, array $contacts = [], string $url = 'https://example.com/about'): array
+    {
+        return $this->extractKeyContacts($text, $url, array_merge([
+            'emails' => [],
+            'phones' => [],
+        ], $contacts));
+    }
+
+    private function extractKeyContacts(string $text, string $url, array $contacts): array
+    {
+        $items = [];
+        $rolePattern = 'Owner|Founder|Co-Founder|President|CEO|Chief Executive Officer|CFO|Chief Financial Officer|Controller|Accounts Payable|AP Manager|Office Manager|Billing Manager|Practice Manager|Administrator|Managing Partner|Principal|Member|Manager';
+        $namePattern = '[A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2}';
+        $patterns = [
+            '/\b(?P<name>'.$namePattern.')\s*(?:,|-|–|—|\()\s*(?P<role>'.$rolePattern.')\b/i',
+            '/\b(?P<role>'.$rolePattern.')\s*(?::|-|–|—)\s*(?P<name>'.$namePattern.')\b/i',
+        ];
+
+        foreach ($patterns as $pattern) {
+            preg_match_all($pattern, $text, $matches, PREG_SET_ORDER);
+
+            foreach ($matches as $match) {
+                $name = $this->cleanPersonName($match['name'] ?? '');
+                $role = $this->cleanText($match['role'] ?? '');
+
+                if (! $this->validPersonName($name) || $role === '') {
+                    continue;
+                }
+
+                $bestContact = $this->bestReachableContact($contacts);
+                $confidence = 65 + ($bestContact ? 15 : 0) + (str_contains($url, 'about') || str_contains($url, 'contact') ? 10 : 0);
+                $confidence = min($confidence, 95);
+
+                $items[] = [
+                    'contact_name' => $name,
+                    'contact_role' => $this->normalizeRole($role),
+                    'contact_email_or_phone' => $confidence >= 70 && $bestContact ? $bestContact['value'] : '',
+                    'confidence_score' => $confidence,
+                    'needs_human_review' => $confidence < 70 || ! $bestContact,
+                    'source_url' => $url,
+                    'method' => 'role_keyword_proximity',
+                    'source_urls' => implode('|', array_values(array_filter([
+                        $url,
+                        $bestContact['source_url'] ?? null,
+                    ]))),
+                ];
+            }
+        }
+
+        return $this->uniqueKeyContacts($items);
     }
 
     private function extractPhones(DOMXPath $xpath, string $text, string $url): array
@@ -252,13 +307,15 @@ class WebsiteContactExtractor
 
     private function mergeContacts(array $base, array $incoming): array
     {
-        foreach (['websites', 'addresses', 'emails', 'phones', 'contact_pages', 'notes'] as $key) {
+        foreach (['websites', 'addresses', 'emails', 'phones', 'key_contacts', 'contact_pages', 'notes'] as $key) {
             $base[$key] = array_merge($base[$key] ?? [], $incoming[$key] ?? []);
         }
 
         foreach (['addresses', 'emails', 'phones', 'contact_pages'] as $key) {
             $base[$key] = $this->uniqueContactItems($base[$key]);
         }
+
+        $base['key_contacts'] = $this->uniqueKeyContacts($base['key_contacts']);
 
         $base['websites'] = array_values(array_unique($base['websites']));
         $base['notes'] = array_values(array_unique($base['notes']));
@@ -294,6 +351,71 @@ class WebsiteContactExtractor
             $address['postalCode'] ?? null,
             $address['addressCountry'] ?? null,
         ])));
+    }
+
+    private function bestReachableContact(array $contacts): ?array
+    {
+        $emails = $contacts['emails'] ?? [];
+        $phones = $contacts['phones'] ?? [];
+
+        if (! empty($emails)) {
+            return collect($emails)->sortByDesc('confidence')->first();
+        }
+
+        if (! empty($phones)) {
+            return collect($phones)->sortByDesc('confidence')->first();
+        }
+
+        return null;
+    }
+
+    private function uniqueKeyContacts(array $items): array
+    {
+        $seen = [];
+        $unique = [];
+
+        foreach ($items as $item) {
+            $key = strtolower(($item['contact_name'] ?? '').'|'.($item['contact_role'] ?? ''));
+
+            if ($key === '|' || isset($seen[$key])) {
+                continue;
+            }
+
+            $seen[$key] = true;
+            $unique[] = $item;
+        }
+
+        usort($unique, fn (array $a, array $b) => ($b['confidence_score'] ?? 0) <=> ($a['confidence_score'] ?? 0));
+
+        return array_values(array_slice($unique, 0, 5));
+    }
+
+    private function cleanPersonName(string $name): string
+    {
+        return trim(preg_replace('/\s+/', ' ', $name) ?? '');
+    }
+
+    private function validPersonName(string $name): bool
+    {
+        if (! preg_match('/^[A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2}$/', $name)) {
+            return false;
+        }
+
+        $blocked = ['Contact Us', 'About Us', 'Privacy Policy', 'Terms Conditions', 'United States'];
+
+        return ! in_array($name, $blocked, true);
+    }
+
+    private function normalizeRole(string $role): string
+    {
+        $role = $this->cleanText($role);
+
+        return match (strtolower($role)) {
+            'ceo' => 'CEO',
+            'cfo' => 'CFO',
+            'ap manager' => 'Accounts Payable Manager',
+            default => ucwords(strtolower($role)),
+        };
     }
 
     private function cleanText(string $text): string

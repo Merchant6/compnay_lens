@@ -13,6 +13,7 @@ class EnrichmentValidationTest extends TestCase
     {
         $response = $this->from('/')->post('/enrich', [
             'company_name' => 'stripe.com',
+            'mailing_address' => '123 Main St, Austin, TX 78701',
         ]);
 
         $response->assertRedirect('/');

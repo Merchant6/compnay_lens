@@ -8,7 +8,7 @@ use Illuminate\Support\Str;
 
 class CompanyLookupService
 {
-    public function search(string $companyName): array
+    public function search(string $companyName, string $mailingAddress = ''): array
     {
         $confidenceScorer = app(ConfidenceScorer::class);
         $contactExtractor = app(WebsiteContactExtractor::class);
@@ -17,7 +17,7 @@ class CompanyLookupService
         $wikidataMatches = $this->searchWikidata($companyName, $sourceStatus);
         $githubMatches = $this->searchGithubOrganizations($companyName, $sourceStatus);
         $domainMatches = $this->searchLikelyDomains($companyName, $sourceStatus);
-        $sourceLinks = $this->sourceLinks($companyName);
+        $sourceLinks = $this->sourceLinks($companyName, $mailingAddress);
 
         $matches = $this->dedupeMatches(array_merge(
             $secMatches,
@@ -119,6 +119,7 @@ class CompanyLookupService
                     'addresses' => [],
                     'emails' => [],
                     'phones' => [],
+                    'key_contacts' => [],
                     'contact_pages' => [],
                     'notes' => ['No direct public contact fields are exposed in the SEC ticker endpoint.'],
                 ],
@@ -185,6 +186,7 @@ class CompanyLookupService
                         'addresses' => [],
                         'emails' => [],
                         'phones' => [],
+                        'key_contacts' => [],
                         'contact_pages' => [],
                         'notes' => ['No direct public contact fields were extracted from Wikidata search results.'],
                     ],
@@ -246,6 +248,7 @@ class CompanyLookupService
                         'addresses' => [],
                         'emails' => [],
                         'phones' => [],
+                        'key_contacts' => [],
                         'contact_pages' => [],
                         'notes' => ['GitHub public search does not expose organization email or phone in this result.'],
                     ],
@@ -360,6 +363,7 @@ class CompanyLookupService
             'addresses' => [],
             'emails' => [],
             'phones' => [],
+            'key_contacts' => [],
             'contact_pages' => [],
             'notes' => $notes,
         ];
@@ -389,15 +393,16 @@ class CompanyLookupService
         ];
     }
 
-    private function sourceLinks(string $companyName): array
+    private function sourceLinks(string $companyName, string $mailingAddress = ''): array
     {
         $query = urlencode($companyName);
+        $localQuery = urlencode(trim($companyName.' '.$mailingAddress));
         $slug = $this->domainSlug($companyName);
         $quotedQuery = urlencode('"'.$companyName.'"');
 
         return array_values(array_filter(array_merge([
             ['label' => 'Google search', 'url' => 'https://www.google.com/search?q='.$quotedQuery],
-            ['label' => 'Google Maps search', 'url' => 'https://www.google.com/maps/search/'.$query],
+            ['label' => 'Google Maps search', 'url' => 'https://www.google.com/maps/search/'.$localQuery],
             ['label' => 'Bing search', 'url' => 'https://www.bing.com/search?q='.$quotedQuery],
             ['label' => 'DuckDuckGo search', 'url' => 'https://duckduckgo.com/?q='.$quotedQuery],
             ['label' => 'SEC company search', 'url' => 'https://www.sec.gov/edgar/search/#/q='.$query],
@@ -478,7 +483,7 @@ class CompanyLookupService
 
     private function mergeContactData(array $base, array $incoming): array
     {
-        foreach (['websites', 'addresses', 'emails', 'phones', 'contact_pages', 'notes'] as $key) {
+        foreach (['websites', 'addresses', 'emails', 'phones', 'key_contacts', 'contact_pages', 'notes'] as $key) {
             $base[$key] = array_merge($base[$key] ?? [], $incoming[$key] ?? []);
         }
 
@@ -489,6 +494,21 @@ class CompanyLookupService
                 $key = strtolower((string) $value);
 
                 if ($key === '' || isset($seen[$key])) {
+                    return false;
+                }
+
+                $seen[$key] = true;
+
+                return true;
+            }));
+        }
+
+        if (! empty($base['key_contacts'])) {
+            $seen = [];
+            $base['key_contacts'] = array_values(array_filter($base['key_contacts'], function (array $item) use (&$seen) {
+                $key = strtolower(($item['contact_name'] ?? '').'|'.($item['contact_role'] ?? ''));
+
+                if ($key === '|' || isset($seen[$key])) {
                     return false;
                 }
 

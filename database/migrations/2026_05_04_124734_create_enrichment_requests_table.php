@@ -14,6 +14,7 @@ return new class extends Migration
         Schema::create('enrichment_requests', function (Blueprint $table) {
             $table->id();
             $table->string('input_company_name');
+            $table->string('input_mailing_address');
             $table->string('normalized_query');
             $table->string('status')->default('pending');
             $table->text('error_message')->nullable();

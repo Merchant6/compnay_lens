@@ -9,6 +9,7 @@ class EnrichmentRequest extends Model
 {
     protected $fillable = [
         'input_company_name',
+        'input_mailing_address',
         'normalized_query',
         'status',
         'error_message',

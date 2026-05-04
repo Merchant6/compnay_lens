@@ -26,6 +26,7 @@ class EnrichmentController extends Controller
     ): RedirectResponse {
         $validated = $request->validate([
             'company_name' => ['required', 'string', 'max:255'],
+            'mailing_address' => ['required', 'string', 'max:500'],
         ]);
 
         try {
@@ -36,11 +37,12 @@ class EnrichmentController extends Controller
 
         $enrichmentRequest = EnrichmentRequest::create([
             'input_company_name' => $normalized['company_name'],
+            'input_mailing_address' => $validated['mailing_address'],
             'normalized_query' => $normalized['normalized_query'],
             'status' => 'processing',
         ]);
 
-        $lookupResult = $lookup->search($normalized['company_name']);
+        $lookupResult = $lookup->search($normalized['company_name'], $validated['mailing_address']);
 
         $confidenceScore = count($lookupResult['company_matches']) > 0
             ? max(array_column($lookupResult['company_matches'], 'confidence_score'))

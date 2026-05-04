@@ -26,6 +26,7 @@
                         {{ $enrichmentRequest->input_company_name }}
                     </h1>
                     <p class="mt-2 text-zinc-400">Public-source matches for "{{ $enrichmentRequest->normalized_query }}"</p>
+                    <p class="mt-1 text-zinc-500">{{ $enrichmentRequest->input_mailing_address }}</p>
                 </div>
 
                 @if ($result)
@@ -86,6 +87,37 @@
                                     @if (! empty($match['contacts']))
                                         <div class="mt-4 rounded-md border border-zinc-800 bg-zinc-900 p-3">
                                             <h4 class="text-xs font-semibold uppercase tracking-wide text-zinc-500">Contact Information</h4>
+
+                                            @if (! empty($match['contacts']['key_contacts']))
+                                                <div class="mt-3">
+                                                    <p class="text-sm text-zinc-500">Decision-Maker Candidates</p>
+                                                    <div class="mt-2 space-y-2">
+                                                        @foreach ($match['contacts']['key_contacts'] as $contact)
+                                                            <div class="rounded-md bg-zinc-950 px-3 py-2 text-sm">
+                                                                <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                                                                    <div>
+                                                                        <p class="font-medium text-zinc-100">{{ $contact['contact_name'] ?? 'Unknown contact' }}</p>
+                                                                        <p class="text-zinc-400">{{ $contact['contact_role'] ?? 'Unknown role' }}</p>
+                                                                        <p class="mt-1 text-zinc-300">
+                                                                            {{ $contact['contact_email_or_phone'] ?: 'No reachable email or phone above confidence threshold.' }}
+                                                                        </p>
+                                                                    </div>
+                                                                    <div class="text-left sm:text-right">
+                                                                        <p class="text-zinc-100">{{ $contact['confidence_score'] ?? 0 }}%</p>
+                                                                        <p class="{{ ! empty($contact['needs_human_review']) ? 'text-amber-300' : 'text-emerald-300' }}">
+                                                                            {{ ! empty($contact['needs_human_review']) ? 'Needs review' : 'Ready to use' }}
+                                                                        </p>
+                                                                    </div>
+                                                                </div>
+
+                                                                @if (! empty($contact['source_urls']))
+                                                                    <p class="mt-2 break-all text-xs text-zinc-500">{{ $contact['source_urls'] }}</p>
+                                                                @endif
+                                                            </div>
+                                                        @endforeach
+                                                    </div>
+                                                </div>
+                                            @endif
 
                                             <div class="mt-3 grid gap-3 text-sm lg:grid-cols-4">
                                                 <div>
